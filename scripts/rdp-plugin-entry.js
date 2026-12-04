@@ -295,19 +295,6 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   overview.type = 'button'; overview.textContent = 'Overview';
   overview.title = 'Show or hide a clickable overview of the remote desktop';
   overview.disabled = true; overview.setAttribute('aria-pressed', 'false'); overview.style.cssText = buttonStyle;
-  const panLeft = document.createElement('button');
-  const panUp = document.createElement('button');
-  const panDown = document.createElement('button');
-  const panRight = document.createElement('button');
-  for (const [button, label, title] of [
-    [panLeft, '←', 'Move the local RDP view left'],
-    [panUp, '↑', 'Move the local RDP view up'],
-    [panDown, '↓', 'Move the local RDP view down'],
-    [panRight, '→', 'Move the local RDP view right'],
-  ]) {
-    button.type = 'button'; button.textContent = label; button.title = title;
-    button.disabled = true; button.style.cssText = buttonStyle;
-  }
   // Keep the overview outside the scrolling element. If it were a child of
   // desktopViewport, scrolling a zoomed desktop could carry the navigator
   // outside the visible panel just when it is needed to recover the view.
@@ -329,7 +316,7 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   clipboardPaste.disabled = true;
   controls.append(
     status, metaNext, ctrlModifier, altModifier, ctrlAltDelete,
-    zoomOut, zoomReset, zoomIn, fit, overview, panLeft, panUp, panDown, panRight,
+    zoomOut, zoomReset, zoomIn, fit, overview,
   );
   desktopViewport.append(canvas);
   desktopShell.append(desktopViewport, navigator);
@@ -399,7 +386,7 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   let overviewFrame = 0;
   const canvasScale = () => desktopZoomPercent / 100;
   const setDesktopZoom = (requested, { focus = true, announce = true } = {}) => {
-    desktopZoomPercent = Math.min(200, Math.max(50, requested));
+    desktopZoomPercent = Math.round(Math.min(200, Math.max(50, requested)));
     const scale = canvasScale();
     canvas.style.width = `${Math.max(1, Math.round(canvas.width * scale))}px`;
     canvas.style.height = `${Math.max(1, Math.round(canvas.height * scale))}px`;
@@ -466,22 +453,11 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
     }
     canvas.focus();
   };
-  const panDesktop = (horizontal, vertical) => {
-    const left = horizontal * Math.max(80, Math.floor(desktopViewport.clientWidth * 0.7));
-    const top = vertical * Math.max(80, Math.floor(desktopViewport.clientHeight * 0.7));
-    desktopViewport.scrollBy({ left, top, behavior: 'smooth' });
-    status.textContent = 'RDP view moved.';
-    canvas.focus();
-  };
   zoomOut.addEventListener('click', () => setDesktopZoom(desktopZoomPercent - 10));
   zoomIn.addEventListener('click', () => setDesktopZoom(desktopZoomPercent + 10));
   zoomReset.addEventListener('click', () => setDesktopZoom(100));
   fit.addEventListener('click', fitDesktop);
   overview.addEventListener('click', () => setDesktopOverview(!overviewVisible));
-  panLeft.addEventListener('click', () => panDesktop(-1, 0));
-  panUp.addEventListener('click', () => panDesktop(0, -1));
-  panDown.addEventListener('click', () => panDesktop(0, 1));
-  panRight.addEventListener('click', () => panDesktop(1, 0));
   desktopViewport.addEventListener('scroll', drawDesktopOverview, { passive: true });
   navigator.addEventListener('click', (event) => {
     event.preventDefault(); event.stopPropagation();
@@ -597,10 +573,6 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
     const desktop = session.desktopSize(); canvas.width = desktop.width; canvas.height = desktop.height;
     fit.disabled = false;
     overview.disabled = false;
-    panLeft.disabled = false;
-    panUp.disabled = false;
-    panDown.disabled = false;
-    panRight.disabled = false;
     setDesktopZoom(100, { focus: false, announce: false });
     fitDesktop();
     setupRdpInputHandlers(canvas, session, {
@@ -641,10 +613,6 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
       zoomIn.disabled = true;
       fit.disabled = true;
       overview.disabled = true;
-      panLeft.disabled = true;
-      panUp.disabled = true;
-      panDown.disabled = true;
-      panRight.disabled = true;
       overviewVisible = false;
       navigator.style.display = 'none';
       stopDesktopOverview();

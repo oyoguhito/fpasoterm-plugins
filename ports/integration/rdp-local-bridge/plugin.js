@@ -2220,22 +2220,6 @@ ${val.stack}`;
     overview.disabled = true;
     overview.setAttribute("aria-pressed", "false");
     overview.style.cssText = buttonStyle;
-    const panLeft = document.createElement("button");
-    const panUp = document.createElement("button");
-    const panDown = document.createElement("button");
-    const panRight = document.createElement("button");
-    for (const [button, label, title] of [
-      [panLeft, "\u2190", "Move the local RDP view left"],
-      [panUp, "\u2191", "Move the local RDP view up"],
-      [panDown, "\u2193", "Move the local RDP view down"],
-      [panRight, "\u2192", "Move the local RDP view right"]
-    ]) {
-      button.type = "button";
-      button.textContent = label;
-      button.title = title;
-      button.disabled = true;
-      button.style.cssText = buttonStyle;
-    }
     const desktopShell = document.createElement("div");
     desktopShell.style.cssText = "position:relative;display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;background:#000";
     const desktopViewport = document.createElement("div");
@@ -2264,11 +2248,7 @@ ${val.stack}`;
       zoomReset,
       zoomIn,
       fit,
-      overview,
-      panLeft,
-      panUp,
-      panDown,
-      panRight
+      overview
     );
     desktopViewport.append(canvas);
     desktopShell.append(desktopViewport, navigator);
@@ -2336,7 +2316,7 @@ ${val.stack}`;
     let overviewFrame = 0;
     const canvasScale = () => desktopZoomPercent / 100;
     const setDesktopZoom = (requested, { focus = true, announce = true } = {}) => {
-      desktopZoomPercent = Math.min(200, Math.max(50, requested));
+      desktopZoomPercent = Math.round(Math.min(200, Math.max(50, requested)));
       const scale = canvasScale();
       canvas.style.width = `${Math.max(1, Math.round(canvas.width * scale))}px`;
       canvas.style.height = `${Math.max(1, Math.round(canvas.height * scale))}px`;
@@ -2405,22 +2385,11 @@ ${val.stack}`;
       }
       canvas.focus();
     };
-    const panDesktop = (horizontal, vertical) => {
-      const left = horizontal * Math.max(80, Math.floor(desktopViewport.clientWidth * 0.7));
-      const top = vertical * Math.max(80, Math.floor(desktopViewport.clientHeight * 0.7));
-      desktopViewport.scrollBy({ left, top, behavior: "smooth" });
-      status.textContent = "RDP view moved.";
-      canvas.focus();
-    };
     zoomOut.addEventListener("click", () => setDesktopZoom(desktopZoomPercent - 10));
     zoomIn.addEventListener("click", () => setDesktopZoom(desktopZoomPercent + 10));
     zoomReset.addEventListener("click", () => setDesktopZoom(100));
     fit.addEventListener("click", fitDesktop);
     overview.addEventListener("click", () => setDesktopOverview(!overviewVisible));
-    panLeft.addEventListener("click", () => panDesktop(-1, 0));
-    panUp.addEventListener("click", () => panDesktop(0, -1));
-    panDown.addEventListener("click", () => panDesktop(0, 1));
-    panRight.addEventListener("click", () => panDesktop(1, 0));
     desktopViewport.addEventListener("scroll", drawDesktopOverview, { passive: true });
     navigator.addEventListener("click", (event) => {
       event.preventDefault();
@@ -2542,10 +2511,6 @@ ${val.stack}`;
       canvas.height = desktop.height;
       fit.disabled = false;
       overview.disabled = false;
-      panLeft.disabled = false;
-      panUp.disabled = false;
-      panDown.disabled = false;
-      panRight.disabled = false;
       setDesktopZoom(100, { focus: false, announce: false });
       fitDesktop();
       setupRdpInputHandlers(canvas, session, {
@@ -2590,10 +2555,6 @@ ${val.stack}`;
         zoomIn.disabled = true;
         fit.disabled = true;
         overview.disabled = true;
-        panLeft.disabled = true;
-        panUp.disabled = true;
-        panDown.disabled = true;
-        panRight.disabled = true;
         overviewVisible = false;
         navigator.style.display = "none";
         stopDesktopOverview();

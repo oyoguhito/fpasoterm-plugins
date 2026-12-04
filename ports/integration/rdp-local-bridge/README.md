@@ -119,10 +119,9 @@ or a session ends.
 
 The **−**, percentage, and **+** buttons change only the local canvas view
 from 50% through 200%; they do not renegotiate the remote desktop size.
-**Fit** scales the complete remote desktop into the available panel. **Overview**
-shows a clickable miniature of the whole desktop and its current viewport.
-The **←**, **↑**, **↓**, and **→** buttons move an enlarged view by most of one
-panel at a time. The pointer conversion uses the displayed canvas rectangle,
+**Fit** rounds its scale to a whole percentage and scales the complete remote
+desktop into the available panel. **Overview** shows a clickable miniature of
+the whole desktop and its current viewport. The pointer conversion uses the displayed canvas rectangle,
 so clicking still maps to the correct remote pixel at every zoom level. Every
 RDP button press/release is sent in the same transaction as its current pointer
 position. This preserves the order of RDP's delta updates and lets nested
