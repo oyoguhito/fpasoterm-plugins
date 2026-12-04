@@ -23,7 +23,7 @@ assert.doesNotMatch(portsSource, /command === 'install'/);
 assert.doesNotMatch(portsSource, /command === 'update'/);
 assert.doesNotMatch(portsSource, /command === 'uninstall'/);
 const ports = portsApi.discoverPorts();
-assert.equal(portsApi.readPortIndex().length, 17);
+assert.equal(portsApi.readPortIndex().length, 18);
 for (const identifier of [
   'appearance/amber',
   'terminal/hello',
@@ -42,6 +42,7 @@ for (const identifier of [
   'productivity/session-marker',
   'integration/rdp-local-bridge',
   'integration/terminal-browser-helper',
+  'integration/sync-tools',
 ]) {
   assert.ok(ports.some((port) => port.id === identifier));
 }
@@ -51,7 +52,7 @@ assert.deepEqual(
   portsApi.selectPorts('terminal/hello,terminal/welcome-banner').map((port) => port.id),
   ['terminal/hello', 'terminal/welcome-banner'],
 );
-assert.equal(portsApi.selectPorts('all', true).length, 17);
+assert.equal(portsApi.selectPorts('all', true).length, 18);
 assert.throws(() => portsApi.selectPorts('all,terminal/hello', true), /must be used alone/);
 assert.deepEqual(
   portsApi.searchPorts('WELCOME').map((port) => port.id),
@@ -67,7 +68,7 @@ assert.deepEqual(portsApi.searchPorts('doom').map((port) => port.id), [
   'integration/doom-wad-inspector',
   'integration/doom-wasm-local',
 ]);
-assert.equal(portsApi.searchPorts('oyoguhito').length, 17);
+assert.equal(portsApi.searchPorts('oyoguhito').length, 18);
 assert.deepEqual(portsApi.searchPorts('terminal-browser').map((port) => port.id), [
   'integration/terminal-browser-helper',
 ]);
@@ -335,6 +336,24 @@ const pluginSearchSource = fs.readFileSync(
 assert.match(pluginSearchSource, /getOfficialPluginIndex/);
 assert.doesNotMatch(pluginSearchSource, /bundled ports|const catalog:\s*PortEntry/);
 assert.doesNotThrow(() => new Function(pluginSearchSource));
+const syncToolsSource = fs.readFileSync(
+  path.join(root, 'ports', 'integration', 'sync-tools', 'plugin.ts'),
+  'utf8',
+);
+const syncToolsReadme = fs.readFileSync(
+  path.join(root, 'ports', 'integration', 'sync-tools', 'README.md'),
+  'utf8',
+);
+assert.match(syncToolsSource, /api\.getSyncStatus\(\)/);
+assert.match(syncToolsSource, /api\.cleanSync\(\)/);
+assert.match(syncToolsSource, /api\.getSshfsStatus\(\)/);
+assert.match(syncToolsSource, /api\.mountSshfs\(/);
+assert.match(syncToolsSource, /api\.unmountSshfs\(/);
+assert.match(syncToolsSource, /api\.forgetSshfs\(/);
+assert.match(syncToolsSource, /password\.input\.value = ''/);
+assert.match(syncToolsReadme, /never receives the sync command\s+secret/);
+assert.match(syncToolsReadme, /fpasoterm 1\.7\.4 or later/);
+assert.doesNotThrow(() => new Function(syncToolsSource));
 assert.match(
   portsApi.formatMarkdownForTerminal('# Title\n\nUse **fpasoterm**.\n[Docs](https://example.test)\n```sh\necho ok\n```'),
   /Title[\s\S]*fpasoterm[\s\S]*Docs[\s\S]*https:\/\/example\.test[\s\S]*echo ok/,
@@ -367,7 +386,7 @@ assert.throws(
   /must be a public name or GitHub account/,
 );
 ports.forEach(portsApi.validatePort);
-assert.equal(ports.length, 17);
+assert.equal(ports.length, 18);
 assert.doesNotThrow(() => portsApi.assertPortIndexCurrent());
 assert.equal(portsApi.normalizeIndexLineEndings('one\r\ntwo\rthree\n'), 'one\ntwo\nthree\n');
 assert.equal(typeof portsApi.syncCheckout, 'function');

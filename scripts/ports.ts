@@ -20,6 +20,9 @@ const stableHistory: Record<string, { revision: string; previousVersion: string;
   'integration/rdp-local-bridge': {
     revision: '68156e024482928e6bcfbf4a173227e8b70f7015', previousVersion: '0.1.2', previousRevision: '1ced046834a8f0f9c0aadc0f5032430e4f148074',
   },
+  'integration/sync-tools': {
+    revision: 'c72b0c91d19cdbc1a3318f7f0f14485423eb4c70', previousVersion: '1.0.0', previousRevision: 'c72b0c91d19cdbc1a3318f7f0f14485423eb4c70',
+  },
 };
 
 type Port = Record<string, string> & {
