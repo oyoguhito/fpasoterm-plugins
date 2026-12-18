@@ -246,9 +246,10 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   let session = null;
   let releaseRdpKeyCapture = () => {};
   let clearArmedModifiers = () => {};
+  let stopDesktopOverview = () => {};
   const overlay = api.openElementOverlay({
     title: 'RDP local bridge (prototype)', width: 1280, height: 820,
-    onClose: () => { releaseRdpKeyCapture(); clearArmedModifiers(); session?.shutdown(); },
+    onClose: () => { releaseRdpKeyCapture(); clearArmedModifiers(); stopDesktopOverview(); session?.shutdown(); },
   });
   const root = overlay.element;
   root.replaceChildren();
@@ -286,20 +287,40 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   zoomIn.type = 'button'; zoomIn.textContent = '+';
   zoomIn.title = 'Make the local RDP desktop view larger';
   zoomIn.disabled = true; zoomIn.style.cssText = buttonStyle;
+  const fit = document.createElement('button');
+  fit.type = 'button'; fit.textContent = 'Fit';
+  fit.title = 'Fit the complete remote desktop into this view';
+  fit.disabled = true; fit.style.cssText = buttonStyle;
+  const overview = document.createElement('button');
+  overview.type = 'button'; overview.textContent = 'Overview';
+  overview.title = 'Show or hide a clickable overview of the remote desktop';
+  overview.disabled = true; overview.setAttribute('aria-pressed', 'false'); overview.style.cssText = buttonStyle;
+  // Keep the overview outside the scrolling element. If it were a child of
+  // desktopViewport, scrolling a zoomed desktop could carry the navigator
+  // outside the visible panel just when it is needed to recover the view.
+  const desktopShell = document.createElement('div');
+  desktopShell.style.cssText = 'position:relative;display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;background:#000';
   const desktopViewport = document.createElement('div');
-  desktopViewport.style.cssText = 'display:flex;flex:1;min-height:0;overflow:auto;align-items:center;justify-content:center;background:#000';
+  desktopViewport.style.cssText = 'display:block;flex:1;min-width:0;min-height:0;overflow:auto;background:#000';
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
-  canvas.style.cssText = 'display:block;width:100%;height:auto;max-width:none;flex:0 0 auto;background:#000;outline:none';
+  canvas.style.cssText = 'display:block;width:1280px;height:720px;max-width:none;background:#000;outline:none';
+  const navigator = document.createElement('canvas');
+  navigator.width = 220; navigator.height = 124;
+  navigator.style.cssText = 'display:none;position:absolute;right:12px;bottom:12px;z-index:2;width:220px;height:124px;border:2px solid #9ac7ee;background:#111;cursor:crosshair';
   const clipboardPaste = document.createElement('textarea'); clipboardPaste.rows = 3;
   clipboardPaste.placeholder = 'Local → RDP: click here, then press Ctrl+V';
   clipboardPaste.title = 'Uses a user-initiated paste event when this WebView blocks clipboard reads';
   clipboardPaste.spellcheck = false;
   clipboardPaste.style.cssText = 'box-sizing:border-box;width:100%;min-height:4.5em;resize:vertical';
   clipboardPaste.disabled = true;
-  controls.append(status, metaNext, ctrlModifier, altModifier, ctrlAltDelete, zoomOut, zoomReset, zoomIn);
+  controls.append(
+    status, metaNext, ctrlModifier, altModifier, ctrlAltDelete,
+    zoomOut, zoomReset, zoomIn, fit, overview,
+  );
   desktopViewport.append(canvas);
-  root.append(controls, desktopViewport, clipboardPaste);
+  desktopShell.append(desktopViewport, navigator);
+  root.append(controls, desktopShell, clipboardPaste);
   // Let fpasoterm record this remote desktop directly. Overlay-tree discovery
   // is retained as a fallback, but macOS WebViews can transiently reparent a
   // local overlay while an RDP surface is focused.
@@ -361,16 +382,105 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
     canvas.focus();
   });
   let desktopZoomPercent = 100;
-  const setDesktopZoom = (requested) => {
-    desktopZoomPercent = Math.min(200, Math.max(50, requested));
-    canvas.style.width = `${desktopZoomPercent}%`;
+  let overviewVisible = false;
+  let overviewFrame = 0;
+  const canvasScale = () => desktopZoomPercent / 100;
+  const setDesktopZoom = (requested, { focus = true, announce = true } = {}) => {
+    desktopZoomPercent = Math.round(Math.min(200, Math.max(50, requested)));
+    const scale = canvasScale();
+    canvas.style.width = `${Math.max(1, Math.round(canvas.width * scale))}px`;
+    canvas.style.height = `${Math.max(1, Math.round(canvas.height * scale))}px`;
     zoomReset.textContent = `${desktopZoomPercent}%`;
-    status.textContent = `Local RDP view zoom: ${desktopZoomPercent}%.`;
+    if (announce) status.textContent = `Local RDP view zoom: ${desktopZoomPercent}%.`;
+    if (focus) canvas.focus();
+    drawDesktopOverview();
+  };
+  const fitDesktop = () => {
+    if (!canvas.width || !canvas.height || !desktopViewport.clientWidth || !desktopViewport.clientHeight) return;
+    const requested = 100 * Math.min(
+      desktopViewport.clientWidth / canvas.width,
+      desktopViewport.clientHeight / canvas.height,
+    );
+    setDesktopZoom(requested, { focus: false, announce: false });
+    desktopViewport.scrollTo({ left: 0, top: 0 });
+    status.textContent = `RDP desktop fitted at ${desktopZoomPercent}%.`;
+    canvas.focus();
+  };
+  const drawDesktopOverview = () => {
+    if (!overviewVisible || !canvas.width || !canvas.height) return;
+    const context = navigator.getContext('2d');
+    if (!context) return;
+    const imageScale = Math.min(navigator.width / canvas.width, navigator.height / canvas.height);
+    const imageWidth = Math.max(1, Math.round(canvas.width * imageScale));
+    const imageHeight = Math.max(1, Math.round(canvas.height * imageScale));
+    const offsetX = Math.floor((navigator.width - imageWidth) / 2);
+    const offsetY = Math.floor((navigator.height - imageHeight) / 2);
+    context.fillStyle = '#111'; context.fillRect(0, 0, navigator.width, navigator.height);
+    context.drawImage(canvas, offsetX, offsetY, imageWidth, imageHeight);
+    const scale = canvasScale();
+    context.strokeStyle = '#fff'; context.lineWidth = 2;
+    context.strokeRect(
+      offsetX + (desktopViewport.scrollLeft / scale) * imageScale,
+      offsetY + (desktopViewport.scrollTop / scale) * imageScale,
+      Math.min(imageWidth, (desktopViewport.clientWidth / scale) * imageScale),
+      Math.min(imageHeight, (desktopViewport.clientHeight / scale) * imageScale),
+    );
+  };
+  const scheduleDesktopOverview = () => {
+    if (!overviewVisible || overviewFrame) return;
+    overviewFrame = requestAnimationFrame(() => {
+      overviewFrame = 0;
+      drawDesktopOverview();
+      scheduleDesktopOverview();
+    });
+  };
+  stopDesktopOverview = () => {
+    if (overviewFrame) cancelAnimationFrame(overviewFrame);
+    overviewFrame = 0;
+  };
+  const setDesktopOverview = (visible) => {
+    overviewVisible = visible;
+    navigator.style.display = visible ? 'block' : 'none';
+    overview.setAttribute('aria-pressed', String(visible));
+    overview.style.background = visible ? '#2d7d46' : '#263b4e';
+    if (visible) {
+      drawDesktopOverview();
+      scheduleDesktopOverview();
+      status.textContent = 'RDP desktop overview is shown; click it to move the view.';
+    } else {
+      stopDesktopOverview();
+      status.textContent = 'RDP desktop overview is hidden.';
+    }
     canvas.focus();
   };
   zoomOut.addEventListener('click', () => setDesktopZoom(desktopZoomPercent - 10));
   zoomIn.addEventListener('click', () => setDesktopZoom(desktopZoomPercent + 10));
   zoomReset.addEventListener('click', () => setDesktopZoom(100));
+  fit.addEventListener('click', fitDesktop);
+  overview.addEventListener('click', () => setDesktopOverview(!overviewVisible));
+  desktopViewport.addEventListener('scroll', drawDesktopOverview, { passive: true });
+  navigator.addEventListener('click', (event) => {
+    event.preventDefault(); event.stopPropagation();
+    if (!canvas.width || !canvas.height) return;
+    const bounds = navigator.getBoundingClientRect();
+    const scaleX = navigator.width / Math.max(1, bounds.width);
+    const scaleY = navigator.height / Math.max(1, bounds.height);
+    const imageScale = Math.min(navigator.width / canvas.width, navigator.height / canvas.height);
+    const imageWidth = canvas.width * imageScale;
+    const imageHeight = canvas.height * imageScale;
+    const offsetX = (navigator.width - imageWidth) / 2;
+    const offsetY = (navigator.height - imageHeight) / 2;
+    const remoteX = ((event.clientX - bounds.left) * scaleX - offsetX) / imageScale;
+    const remoteY = ((event.clientY - bounds.top) * scaleY - offsetY) / imageScale;
+    const scale = canvasScale();
+    desktopViewport.scrollTo({
+      left: Math.max(0, Math.min(canvas.width * scale - desktopViewport.clientWidth, remoteX * scale - desktopViewport.clientWidth / 2)),
+      top: Math.max(0, Math.min(canvas.height * scale - desktopViewport.clientHeight, remoteY * scale - desktopViewport.clientHeight / 2)),
+      behavior: 'smooth',
+    });
+    status.textContent = 'RDP view moved from the overview.';
+    canvas.focus();
+  });
   let clipboardSyncEnabled = false;
   let lastLocalClipboard = '';
   let lastRemoteClipboard = '';
@@ -461,6 +571,10 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
     zoomReset.disabled = false;
     zoomIn.disabled = false;
     const desktop = session.desktopSize(); canvas.width = desktop.width; canvas.height = desktop.height;
+    fit.disabled = false;
+    overview.disabled = false;
+    setDesktopZoom(100, { focus: false, announce: false });
+    fitDesktop();
     setupRdpInputHandlers(canvas, session, {
       clipboardSyncEnabled: () => clipboardSyncEnabled,
       remoteCopyStarted: () => { status.textContent = 'Waiting for the remote clipboard…'; },
@@ -497,6 +611,11 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
       zoomOut.disabled = true;
       zoomReset.disabled = true;
       zoomIn.disabled = true;
+      fit.disabled = true;
+      overview.disabled = true;
+      overviewVisible = false;
+      navigator.style.display = 'none';
+      stopDesktopOverview();
       status.textContent = 'RDP session ended.'; session = null;
     });
   } catch (error) {
