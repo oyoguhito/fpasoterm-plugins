@@ -1,0 +1,10 @@
+[port]
+id = "integration/sync-tools"
+name = "sync-tools"
+version = "1.0.0"
+author = "oyoguhito"
+description = "Manages sync-folder health, safe cleanup, and FpasoTerm-owned SSHFS mounts."
+license = "MIT"
+minFpasotermVersion = "1.7.4"
+source = "plugin.ts"
+installPath = "integration/sync-tools.ts"

@@ -112,6 +112,72 @@ type FpasotermPluginApi = {
   promptConfirm: (options?: { title?: string; message?: string; approve?: string; cancel?: string }) => Promise<boolean>;
   /** Closes this plugin's outstanding credential prompts. */
   dismissPrompts: () => void;
+  /** Reads redacted sync-folder health. It never exposes the sync command secret. */
+  getSyncStatus: () => Promise<{
+    enabled: boolean;
+    provider: string;
+    path: string;
+    channel: string;
+    diagnosticsPath: string;
+    commandsPath: string;
+    health: string;
+    rootExists: boolean;
+    rootReadable: boolean;
+    rootWritable: boolean;
+    diagnosticsExists: boolean;
+    diagnosticsBytes: number;
+    activeCommands: number;
+    staleCommands: number;
+    invalidCommands: number;
+    temporaryFiles: number;
+    channels: Array<{
+      name: string;
+      diagnosticsExists: boolean;
+      activeCommands: number;
+      staleCommands: number;
+      invalidCommands: number;
+      temporaryFiles: number;
+    }>;
+    message: string;
+  }>;
+  /** Removes only stale, invalid, or abandoned sync command files. */
+  cleanSync: () => Promise<{
+    path: string;
+    channel: string;
+    removedExpiredCommands: number;
+    removedInvalidCommands: number;
+    removedTemporaryFiles: number;
+    message: string;
+  }>;
+  /** Reads redacted, FpasoTerm-managed SSHFS mount state. */
+  getSshfsStatus: () => Promise<{
+    mountRoot: string;
+    available: boolean;
+    programPath: string;
+    mounts: Array<{
+      host: string;
+      user: string;
+      port: number;
+      remotePath: string;
+      mountName: string;
+      identityFile?: string | null;
+      mountPoint?: string | null;
+    }>;
+    activeMountNames: string[];
+  }>;
+  /** Mounts one validated SSHFS target without persisting the optional password. */
+  mountSshfs: (request: {
+    host: string;
+    user: string;
+    port: number;
+    remotePath: string;
+    mountName: string;
+    identityFile?: string | null;
+    password?: string | null;
+  }) => Promise<{ mountPoint: string; message: string }>;
+  unmountSshfs: (mountName: string) => Promise<{ mountPoint: string; message: string }>;
+  unmountAllSshfs: () => Promise<string>;
+  forgetSshfs: (mountName: string) => Promise<{ mountPoint: string; message: string }>;
   onReady: (callback: () => void) => void;
   registerCommand: (
     id: string,
