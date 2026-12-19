@@ -256,6 +256,7 @@ assert.match(rdpReadme, /does not wrap the loopback WebSocket in a second TLS la
 const rdpEntrySource = fs.readFileSync(path.join(root, 'scripts', 'rdp-plugin-entry.js'), 'utf8');
 assert.match(rdpEntrySource, /const wasmBase64 = __FPASOTERM_RDP_WASM_BASE64__;/);
 assert.match(rdpEntrySource, /const target = __FPASOTERM_RDP_TARGET__;/);
+assert.match(rdpEntrySource, /title: `RDP local bridge v\$\{portVersion\}/);
 assert.doesNotMatch(rdpEntrySource, /'__FPASOTERM_RDP_(?:WASM_BASE64|TARGET)__'/);
 assert.match(rdpEntrySource, /IronErrorKind/);
 assert.match(rdpEntrySource, /function formatRdpError\(error\)/);
