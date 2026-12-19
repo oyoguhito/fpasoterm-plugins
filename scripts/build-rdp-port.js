@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const esbuild = require('esbuild');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
@@ -38,15 +39,22 @@ function configuredTarget(value = process.env.FPASOTERM_RDP_TARGET || defaultTar
 
 function build() {
   const target = configuredTarget();
+  // Identifies the actual build inputs, including uncommitted edits, without
+  // falsely presenting a dirty working tree as a clean Git commit.
+  const wasmBytes = fs.readFileSync(wasm);
+  const buildId = crypto.createHash('sha256')
+    .update(fs.readFileSync(entry)).update(fs.readFileSync(__filename))
+    .update(wasmBytes).update(portVersion).update(target).digest('hex').slice(0, 16);
   esbuild.buildSync({
     entryPoints: [entry], bundle: true, format: 'iife', target: 'es2020',
     define: {
-      '__FPASOTERM_RDP_WASM_BASE64__': JSON.stringify(fs.readFileSync(wasm).toString('base64')),
+      '__FPASOTERM_RDP_WASM_BASE64__': JSON.stringify(wasmBytes.toString('base64')),
       '__FPASOTERM_RDP_TARGET__': JSON.stringify(target),
       '__FPASOTERM_RDP_VERSION__': JSON.stringify(portVersion),
+      '__FPASOTERM_RDP_BUILD__': JSON.stringify(buildId),
     },
     outfile: output,
-    banner: { js: `// @fpasoterm-plugin version: ${portVersion}\n// @fpasoterm-plugin description: Prototype RDP client using the declared local bridge.\n// @fpasoterm-plugin allowed-tcp-targets: ${target}\n// Third-party: ironrdp-wasm 1.1.0 (MIT), https://github.com/electerm/ironrdp-wasm\n// License: ports/integration/rdp-local-bridge/THIRD_PARTY_LICENSES/ironrdp-wasm-MIT.txt` },
+    banner: { js: `// @fpasoterm-plugin version: ${portVersion}\n// @fpasoterm-plugin build: ${buildId}\n// @fpasoterm-plugin description: Prototype RDP client using the declared local bridge.\n// @fpasoterm-plugin allowed-tcp-targets: ${target}\n// Third-party: ironrdp-wasm 1.1.0 (MIT), https://github.com/electerm/ironrdp-wasm\n// License: ports/integration/rdp-local-bridge/THIRD_PARTY_LICENSES/ironrdp-wasm-MIT.txt` },
   });
   console.log(`built RDP prototype port for ${target}`);
 }

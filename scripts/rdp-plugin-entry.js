@@ -5,6 +5,7 @@ const wasmBase64 = __FPASOTERM_RDP_WASM_BASE64__;
 // writes the same exact target to the generated capability header.
 const target = __FPASOTERM_RDP_TARGET__;
 const portVersion = __FPASOTERM_RDP_VERSION__;
+const buildId = __FPASOTERM_RDP_BUILD__;
 const api = window.fpasotermPluginApi;
 const DESKTOP_WIDTH = 1280;
 const DESKTOP_HEIGHT = 720;
@@ -249,7 +250,7 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   let clearArmedModifiers = () => {};
   let stopDesktopOverview = () => {};
   const overlay = api.openElementOverlay({
-    title: `RDP local bridge v${portVersion} (prototype)`, width: 1280, height: 820,
+    title: `RDP local bridge v${portVersion} · build ${buildId}`, width: 1280, height: 820,
     onClose: () => { releaseRdpKeyCapture(); clearArmedModifiers(); stopDesktopOverview(); session?.shutdown(); },
   });
   const root = overlay.element;
