@@ -537,9 +537,22 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
       catch (error) { api.log(`RDP clipboard cached update failed: ${error}`); }
     });
     builder.remoteClipboardChangedCallback(async (content) => {
-      const mimeTypes = Array.from(content?.items?.() || [], (item) => item.mimeType?.() || 'unknown');
-      if (!clipboardSyncEnabled) return;
-      const text = remotePlainText(content);
+      // Record only the event, never its contents, so a missing channel
+      // notification can be distinguished from a local clipboard failure.
+      api.log('RDP clipboard remote notification received');
+      if (!clipboardSyncEnabled) {
+        api.log('RDP clipboard remote notification arrived before connection was ready');
+        return;
+      }
+      let mimeTypes;
+      let text;
+      try {
+        mimeTypes = Array.from(content?.items?.() || [], (item) => item.mimeType?.() || 'unknown');
+        text = remotePlainText(content);
+      } catch (error) {
+        api.log(`RDP clipboard remote payload read failed: ${error}`);
+        return;
+      }
       if (text === null) {
         api.log('RDP clipboard remote-to-local skipped text over 1048576 bytes');
         return;
