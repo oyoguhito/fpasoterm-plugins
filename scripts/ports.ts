@@ -18,7 +18,7 @@ const stableHistory: Record<string, { revision: string; previousVersion: string;
     revision: '68156e024482928e6bcfbf4a173227e8b70f7015', previousVersion: '1.0.6', previousRevision: '967a47f80c96030434ab185480a32701665f743c',
   },
   'integration/rdp-local-bridge': {
-    revision: '89caf83b55e764feadac65f95dd82a5020bd25ce', previousVersion: '0.1.4', previousRevision: '77bdcfd92926c05e13ebecca295f1f65c1ae1a43',
+    revision: '2d2e075eb27fe1b100556745a9dfc1b4cda0425a', previousVersion: '0.1.4', previousRevision: '77bdcfd92926c05e13ebecca295f1f65c1ae1a43',
   },
   'integration/sync-tools': {
     revision: 'c72b0c91d19cdbc1a3318f7f0f14485423eb4c70', previousVersion: '1.0.0', previousRevision: 'c72b0c91d19cdbc1a3318f7f0f14485423eb4c70',
