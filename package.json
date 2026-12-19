@@ -8,7 +8,7 @@
     "build": "tsc --project tsconfig.json",
     "check": "npm run check:syntax && npm test",
     "check:syntax": "tsc --noEmit --project tsconfig.json",
-    "test": "npm run build --silent && node dist/tests.js",
+    "test": "npm run build --silent && node dist/tests.js && node scripts/test-rdp-clipboard.js",
     "scan:secrets": "npm run build --silent && node dist/security/scan-secrets.js",
     "audit:prod": "npm audit --omit=dev",
     "security": "npm run scan:secrets && npm run audit:prod",

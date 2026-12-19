@@ -4,6 +4,8 @@ const wasmBase64 = __FPASOTERM_RDP_WASM_BASE64__;
 // The port build replaces this inert default with FPASOTERM_RDP_TARGET and
 // writes the same exact target to the generated capability header.
 const target = __FPASOTERM_RDP_TARGET__;
+const portVersion = __FPASOTERM_RDP_VERSION__;
+const buildId = __FPASOTERM_RDP_BUILD__;
 const api = window.fpasotermPluginApi;
 const DESKTOP_WIDTH = 1280;
 const DESKTOP_HEIGHT = 720;
@@ -248,7 +250,7 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   let clearArmedModifiers = () => {};
   let stopDesktopOverview = () => {};
   const overlay = api.openElementOverlay({
-    title: 'RDP local bridge (prototype)', width: 1280, height: 820,
+    title: `RDP local bridge v${portVersion} · build ${buildId}`, width: 1280, height: 820,
     onClose: () => { releaseRdpKeyCapture(); clearArmedModifiers(); stopDesktopOverview(); session?.shutdown(); },
   });
   const root = overlay.element;
@@ -483,15 +485,15 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   });
   let clipboardSyncEnabled = false;
   let lastLocalClipboard = '';
-  let lastRemoteClipboard = '';
-  const sendLocalClipboard = async (text, logSuccess = true) => {
-    if (!clipboardSyncEnabled || !session || !text) return;
+  let pendingClipboardInitialization = false;
+  const sendLocalClipboard = async (text, logSuccess = true, allowEmpty = false) => {
+    if (!clipboardSyncEnabled || !session || (!text && !allowEmpty)) return;
     const content = new ClipboardData();
     try {
       // IronRDP and Windows advertise the generic plain-text format here.
       // Adding only a charset-qualified MIME type can leave the remote side
       // with no format it recognises and therefore no data request.
-      content.addText('text/plain', text);
+      if (text) content.addText('text/plain', text);
       await session.onClipboardPaste(content);
       if (logSuccess) api.log(`RDP clipboard local-to-remote synced bytes=${new TextEncoder().encode(text).byteLength}`);
     } finally {
@@ -532,13 +534,32 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
     builder.forceClipboardUpdateCallback(async () => {
       // CLIPRDR is announce-then-request. Re-send the last value already
       // announced instead of attempting a new WebView read while RDP has focus.
-      try { await sendLocalClipboard(lastLocalClipboard, false); }
+      // The first request must receive an empty format list when nothing has
+      // been copied locally; omitting it can leave the channel uninitialized.
+      if (!clipboardSyncEnabled || !session) {
+        pendingClipboardInitialization = true;
+        return;
+      }
+      try { await sendLocalClipboard(lastLocalClipboard, false, true); }
       catch (error) { api.log(`RDP clipboard cached update failed: ${error}`); }
     });
     builder.remoteClipboardChangedCallback(async (content) => {
-      const mimeTypes = Array.from(content?.items?.() || [], (item) => item.mimeType?.() || 'unknown');
-      if (!clipboardSyncEnabled) return;
-      const text = remotePlainText(content);
+      // Record only the event, never its contents, so a missing channel
+      // notification can be distinguished from a local clipboard failure.
+      api.log('RDP clipboard remote notification received');
+      if (!clipboardSyncEnabled) {
+        api.log('RDP clipboard remote notification arrived before connection was ready');
+        return;
+      }
+      let mimeTypes;
+      let text;
+      try {
+        mimeTypes = Array.from(content?.items?.() || [], (item) => item.mimeType?.() || 'unknown');
+        text = remotePlainText(content);
+      } catch (error) {
+        api.log(`RDP clipboard remote payload read failed: ${error}`);
+        return;
+      }
       if (text === null) {
         api.log('RDP clipboard remote-to-local skipped text over 1048576 bytes');
         return;
@@ -547,10 +568,10 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
         api.log(`RDP clipboard remote update contained no supported plain text formats=${mimeTypes.join(',') || 'none'}`);
         return;
       }
-      if (text === lastRemoteClipboard) return;
       try {
+        // The local clipboard may have changed since this same remote text
+        // was last copied. Every remote clipboard event must be delivered.
         await api.writeClipboard(text);
-        lastRemoteClipboard = text;
         status.textContent = 'Remote clipboard copied to the local clipboard.';
         api.log(`RDP clipboard remote-to-local synced bytes=${new TextEncoder().encode(text).byteLength}`);
       } catch (error) {
@@ -603,7 +624,13 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
       return true;
     }) || (() => {});
     status.textContent = `Connected: ${desktop.width} × ${desktop.height} — clipboard sync is active.`; canvas.focus();
-    session.run().finally(() => {
+    const sessionTask = session.run();
+    if (pendingClipboardInitialization) {
+      pendingClipboardInitialization = false;
+      sendLocalClipboard(lastLocalClipboard, false, true)
+        .catch((error) => api.log(`RDP clipboard initial update failed: ${error}`));
+    }
+    sessionTask.finally(() => {
       releaseRdpKeyCapture(); clearArmedModifiers();
       clipboardSyncEnabled = false; clipboardPaste.disabled = true;
       ctrlModifier.disabled = true; altModifier.disabled = true;
