@@ -1,4 +1,4 @@
-// @fpasoterm-plugin version: 0.1.4
+// @fpasoterm-plugin version: 0.1.5
 // @fpasoterm-plugin description: Prototype RDP client using the declared local bridge.
 // @fpasoterm-plugin allowed-tcp-targets: tcp://127.0.0.1:53389
 // Third-party: ironrdp-wasm 1.1.0 (MIT), https://github.com/electerm/ironrdp-wasm
@@ -2416,7 +2416,6 @@ ${val.stack}`;
     });
     let clipboardSyncEnabled = false;
     let lastLocalClipboard = "";
-    let lastRemoteClipboard = "";
     const sendLocalClipboard = async (text, logSuccess = true) => {
       if (!clipboardSyncEnabled || !session || !text) return;
       const content = new ClipboardData();
@@ -2483,10 +2482,8 @@ ${val.stack}`;
           api.log(`RDP clipboard remote update contained no supported plain text formats=${mimeTypes.join(",") || "none"}`);
           return;
         }
-        if (text === lastRemoteClipboard) return;
         try {
           await api.writeClipboard(text);
-          lastRemoteClipboard = text;
           status.textContent = "Remote clipboard copied to the local clipboard.";
           api.log(`RDP clipboard remote-to-local synced bytes=${new TextEncoder().encode(text).byteLength}`);
         } catch (error) {

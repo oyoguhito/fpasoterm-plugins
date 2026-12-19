@@ -316,6 +316,7 @@ assert.match(rdpEntrySource, /clipboardPaste\.value = text/);
 assert.match(rdpEntrySource, /event\.clipboardData\?\.getData\('text\/plain'\)/);
 assert.match(rdpEntrySource, /Local clipboard sent to RDP\. Click the desktop and press Ctrl\+V/);
 assert.match(rdpEntrySource, /Remote clipboard copied to the local clipboard/);
+assert.doesNotMatch(rdpEntrySource, /if \(text === lastRemoteClipboard\) return/);
 assert.doesNotMatch(rdpEntrySource, /clipboardShortcut.*event\.code === 'KeyV'/);
 assert.doesNotMatch(rdpEntrySource, /function applyInputs/);
 assert.doesNotMatch(rdpEntrySource, /Enable clipboard sync/);

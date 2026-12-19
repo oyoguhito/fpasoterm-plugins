@@ -483,7 +483,6 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   });
   let clipboardSyncEnabled = false;
   let lastLocalClipboard = '';
-  let lastRemoteClipboard = '';
   const sendLocalClipboard = async (text, logSuccess = true) => {
     if (!clipboardSyncEnabled || !session || !text) return;
     const content = new ClipboardData();
@@ -547,10 +546,10 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
         api.log(`RDP clipboard remote update contained no supported plain text formats=${mimeTypes.join(',') || 'none'}`);
         return;
       }
-      if (text === lastRemoteClipboard) return;
       try {
+        // The local clipboard may have changed since this same remote text
+        // was last copied. Every remote clipboard event must be delivered.
         await api.writeClipboard(text);
-        lastRemoteClipboard = text;
         status.textContent = 'Remote clipboard copied to the local clipboard.';
         api.log(`RDP clipboard remote-to-local synced bytes=${new TextEncoder().encode(text).byteLength}`);
       } catch (error) {
