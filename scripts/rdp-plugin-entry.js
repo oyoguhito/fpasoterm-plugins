@@ -485,14 +485,15 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
   });
   let clipboardSyncEnabled = false;
   let lastLocalClipboard = '';
-  const sendLocalClipboard = async (text, logSuccess = true) => {
-    if (!clipboardSyncEnabled || !session || !text) return;
+  let pendingClipboardInitialization = false;
+  const sendLocalClipboard = async (text, logSuccess = true, allowEmpty = false) => {
+    if (!clipboardSyncEnabled || !session || (!text && !allowEmpty)) return;
     const content = new ClipboardData();
     try {
       // IronRDP and Windows advertise the generic plain-text format here.
       // Adding only a charset-qualified MIME type can leave the remote side
       // with no format it recognises and therefore no data request.
-      content.addText('text/plain', text);
+      if (text) content.addText('text/plain', text);
       await session.onClipboardPaste(content);
       if (logSuccess) api.log(`RDP clipboard local-to-remote synced bytes=${new TextEncoder().encode(text).byteLength}`);
     } finally {
@@ -533,7 +534,13 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
     builder.forceClipboardUpdateCallback(async () => {
       // CLIPRDR is announce-then-request. Re-send the last value already
       // announced instead of attempting a new WebView read while RDP has focus.
-      try { await sendLocalClipboard(lastLocalClipboard, false); }
+      // The first request must receive an empty format list when nothing has
+      // been copied locally; omitting it can leave the channel uninitialized.
+      if (!clipboardSyncEnabled || !session) {
+        pendingClipboardInitialization = true;
+        return;
+      }
+      try { await sendLocalClipboard(lastLocalClipboard, false, true); }
       catch (error) { api.log(`RDP clipboard cached update failed: ${error}`); }
     });
     builder.remoteClipboardChangedCallback(async (content) => {
@@ -617,7 +624,13 @@ api.registerCommand('rdp-local-bridge', 'Open RDP local bridge (prototype)', asy
       return true;
     }) || (() => {});
     status.textContent = `Connected: ${desktop.width} × ${desktop.height} — clipboard sync is active.`; canvas.focus();
-    session.run().finally(() => {
+    const sessionTask = session.run();
+    if (pendingClipboardInitialization) {
+      pendingClipboardInitialization = false;
+      sendLocalClipboard(lastLocalClipboard, false, true)
+        .catch((error) => api.log(`RDP clipboard initial update failed: ${error}`));
+    }
+    sessionTask.finally(() => {
       releaseRdpKeyCapture(); clearArmedModifiers();
       clipboardSyncEnabled = false; clipboardPaste.disabled = true;
       ctrlModifier.disabled = true; altModifier.disabled = true;
